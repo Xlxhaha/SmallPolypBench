@@ -1,0 +1,55 @@
+seed: 42
+device: auto
+log_level: INFO
+
+# Optional import paths for components that live outside smallpolyp/.
+plugins: []
+
+data:
+  name: toy
+  common:
+    image_size: [64, 64]
+    min_radius: 2
+    max_radius: 6
+  train:
+    length: 32
+    seed: 13
+  val:
+    length: 12
+    seed: 17
+  test:
+    length: 12
+    seed: 19
+  loader:
+    batch_size: 4
+    num_workers: 0
+    pin_memory: false
+
+algorithm:
+  name: supervised
+  model:
+    name: tiny_unet
+    in_channels: 3
+    out_channels: 1
+    base_channels: 8
+  loss:
+    name: bce_dice
+    bce_weight: 0.5
+  optimizer:
+    name: adamw
+    lr: 0.001
+    weight_decay: 0.0001
+
+trainer:
+  epochs: 2
+  output_dir: outputs/toy_baseline
+  best_metric: overall/dice
+  maximize_metric: true
+
+metrics:
+  threshold: 0.5
+  size_bins:
+    tiny: [0.0, 0.01]
+    small: [0.01, 0.05]
+    medium: [0.05, 0.15]
+    large: [0.15, 1.01]

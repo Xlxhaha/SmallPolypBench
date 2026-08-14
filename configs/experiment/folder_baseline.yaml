@@ -1,0 +1,46 @@
+seed: 42
+device: auto
+plugins: []
+
+data:
+  name: folder
+  common:
+    image_size: [352, 352]
+    normalize: true
+  train:
+    image_dir: data/Kvasir-SEG/train/images
+    mask_dir: data/Kvasir-SEG/train/masks
+  val:
+    image_dir: data/Kvasir-SEG/val/images
+    mask_dir: data/Kvasir-SEG/val/masks
+  test:
+    image_dir: data/Kvasir-SEG/test/images
+    mask_dir: data/Kvasir-SEG/test/masks
+  loader:
+    batch_size: 8
+    num_workers: 4
+    pin_memory: true
+
+algorithm:
+  name: supervised
+  model:
+    name: tiny_unet
+    in_channels: 3
+    out_channels: 1
+    base_channels: 16
+  loss:
+    name: bce_dice
+    bce_weight: 0.5
+  optimizer:
+    name: adamw
+    lr: 0.0001
+    weight_decay: 0.0001
+
+trainer:
+  epochs: 50
+  output_dir: outputs/folder_baseline
+  best_metric: size/small/dice
+  maximize_metric: true
+
+metrics:
+  threshold: 0.5
