@@ -1,232 +1,88 @@
 # SmallPolypBench
 
-A minimal, extensible PyTorch framework for small-polyp segmentation research.
+一个面向小息肉检出与分割研究的轻量、可扩展 PyTorch 代码库。
 
-The first version intentionally keeps the training loop small. Datasets, models,
-losses and complete training algorithms are independent registered components, so
-adding a component does not require editing `train.py`, `evaluate.py`, `Trainer`,
-or `Evaluator`.
+当前仓库先固定数据与评价协议，论文模型尚未确定。`tiny_unet` 只用于检查
+训练、保存权重和评价流程能否跑通，不是论文基线。仓库暂不包含 DeepLabV3+
+或自监督学习方法。
 
-## Features
+## 已固定的研究协议
 
-- Registry-based datasets, models, losses and algorithms
-- Automatic discovery of modules placed in the built-in component packages
-- Optional external plugins loaded from YAML
-- Shared `SegmentationBatch` interface
-- Algorithm-independent training and evaluation engines
-- Dice, IoU, precision and recall split by polyp area
-- Separate false-positive reporting on empty masks
-- Synthetic dataset and tiny U-Net for end-to-end smoke testing
-- Image-folder/mask-folder dataset for real data
-- YAML configuration with command-line overrides
+- 训练数据源与 PraNet 一致：Kvasir-SEG 900 张 + CVC-ClinicDB 550 张。
+- 开发阶段：只从上述 1450 张中划分训练与验证。
+- 官方测试：Kvasir、ClinicDB、ColonDB、ETIS、CVC-300。
+- 扩展测试：PolypGen C1-C6、PolypDB；二者不参与训练和调参。
+- 尺寸比例：`r = 单个 GT 8 邻域连通域面积 / 原图面积`。
+- 主比较：Small `<5%` vs Non-small `>=5%`。
+- 补充三档：Small `<5%`、Medium `5%-15%`、Large `>=15%`。
+- 困难子集：Tiny `<=1%`，它是 Small 内部的重叠子集。
+- 原图分辨率评价，默认忽略面积小于 100 px 的 GT/预测碎片。
 
-## Project layout
+详细协议见 [docs/DATA_PROTOCOL_CN.md](docs/DATA_PROTOCOL_CN.md)。
 
-```text
-SmallPolypBench/
-├── configs/experiment/       # Reproducible experiment definitions
-├── smallpolyp/
-│   ├── algorithms/           # Complete training strategies
-│   ├── data/                 # Dataset implementations and loaders
-│   ├── engine/               # Generic Trainer and Evaluator
-│   ├── losses/               # Loss functions
-│   ├── metrics/              # Size-aware metrics
-│   ├── models/               # Segmentation networks
-│   ├── config.py
-│   ├── discovery.py
-│   └── registry.py
-├── templates/                # Copyable extension templates
-├── tests/
-├── train.py
-└── evaluate.py
-```
+## 为什么容易扩展
 
-## Quick start
+数据集、模型、损失函数和完整训练方法都通过注册表发现。通常：
 
-Create an environment and install the project:
+- 只换网络结构：新增 `smallpolyp/models/*.py`，继续使用 `supervised`；
+- 改损失函数：新增 `smallpolyp/losses/*.py`；
+- 改训练流程、使用多网络或特殊优化：新增 `smallpolyp/algorithms/*.py`；
+- 新数据组织形式：新增 `smallpolyp/data/*.py`；
+- 不想修改本仓库：在 YAML 的 `plugins` 中加载外部 Python 包。
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -e ".[dev]"
-```
-
-Run the included synthetic experiment:
-
-```bash
-python train.py --config configs/experiment/toy_baseline.yaml
-```
-
-Evaluate its best checkpoint:
-
-```bash
-python evaluate.py \
-  --config configs/experiment/toy_baseline.yaml \
-  --checkpoint outputs/toy_baseline/best.pt \
-  --split test
-```
-
-Override configuration without creating another YAML file:
-
-```bash
-python train.py \
-  --config configs/experiment/toy_baseline.yaml \
-  --set trainer.epochs=1 \
-  --set data.loader.batch_size=2
-```
-
-List discovered components:
-
-```bash
-python tools/list_components.py
-```
-
-## Use a real folder dataset
-
-The built-in `folder` dataset matches images and masks by filename stem:
+训练和评价入口无需随新方法修改：
 
 ```text
-data/Kvasir-SEG/
-├── train/
-│   ├── images/abc.jpg
-│   └── masks/abc.png
-├── val/
-│   ├── images/def.jpg
-│   └── masks/def.png
-└── test/
-    ├── images/ghi.jpg
-    └── masks/ghi.png
+train.py -> Algorithm -> Model/Loss -> Trainer
+evaluate.py -> Algorithm.predict -> 统一原图尺寸评价器
 ```
 
-Edit the paths in `configs/experiment/folder_baseline.yaml`, then run:
+## 从零开始
 
-```bash
-python train.py --config configs/experiment/folder_baseline.yaml
+请直接阅读 [docs/GETTING_STARTED_CN.md](docs/GETTING_STARTED_CN.md)，其中包含：
+
+1. PyCharm 解释器和工作目录设置；
+2. 安装与冒烟测试；
+3. 生成 PraNet 官方协议 CSV；
+4. 训练、验证和测试命令；
+5. 如何看 Small/Non-small 指标。
+
+新增模型或方法见 [docs/ADD_MODEL_OR_METHOD_CN.md](docs/ADD_MODEL_OR_METHOD_CN.md)。
+GitHub 协作见 [docs/GITHUB_WORKFLOW_CN.md](docs/GITHUB_WORKFLOW_CN.md)。
+
+## 最小冒烟测试
+
+```powershell
+& 'D:\anaconda3\envs\lx\python.exe' -m pip install -e '.[dev]'
+& 'D:\anaconda3\envs\lx\python.exe' -m pytest
+& 'D:\anaconda3\envs\lx\python.exe' train.py `
+  --config configs/experiment/toy_baseline.yaml `
+  --set trainer.epochs=1
 ```
 
-## Add a dataset
+列出已注册组件：
 
-Copy `templates/dataset_template.py` into `smallpolyp/data/my_dataset.py` and
-register the class:
-
-```python
-from torch.utils.data import Dataset
-
-from smallpolyp.registry import DATASETS
-
-
-@DATASETS.register("kvasir_seg")
-class KvasirSegDataset(Dataset):
-    def __init__(self, split: str, root: str, image_size=(352, 352)):
-        self.split = split
-        self.root = root
-        self.samples = build_sample_list(root, split)
-
-    def __len__(self):
-        return len(self.samples)
-
-    def __getitem__(self, index):
-        image, mask, sample_id = load_sample(self.samples[index])
-        return {
-            "image": image,       # float tensor [C, H, W]
-            "mask": mask,         # binary float tensor [1, H, W]
-            "id": sample_id,
-            "metadata": {"dataset": "kvasir_seg", "split": self.split},
-        }
+```powershell
+& 'D:\anaconda3\envs\lx\python.exe' tools/list_components.py
 ```
 
-Because `smallpolyp.data` is automatically discovered, nothing else needs to be
-imported or edited. Select it in YAML:
+## 目录
 
-```yaml
-data:
-  name: kvasir_seg
-  common:
-    root: data/Kvasir-SEG
-    image_size: [352, 352]
-  train: {}
-  val: {}
-  test: {}
+```text
+configs/experiment/       实验 YAML
+docs/                     中文协议和使用说明
+smallpolyp/algorithms/    完整训练方法
+smallpolyp/data/          数据集与 CSV manifest
+smallpolyp/losses/        损失函数
+smallpolyp/metrics/       统一尺寸感知评价
+smallpolyp/models/        分割网络
+templates/                新组件模板
+tests/                    单元与冒烟测试
+tools/                    数据协议和辅助工具
+train.py                  统一训练入口
+evaluate.py               统一评价入口
 ```
-
-## Add an algorithm
-
-An algorithm owns any models, losses, optimizers, schedulers, and training rules
-that it needs. Copy `templates/algorithm_template.py` into
-`smallpolyp/algorithms/my_algorithm.py`:
-
-```python
-from smallpolyp.algorithms.base import BaseAlgorithm
-from smallpolyp.registry import ALGORITHMS
-
-
-@ALGORITHMS.register("boundary_aware")
-class BoundaryAwareAlgorithm(BaseAlgorithm):
-    @classmethod
-    def from_config(cls, config, device):
-        return cls(...)  # build model, losses and optimizer
-
-    def train_step(self, batch):
-        # update parameters and return scalar logs
-        return {"loss": loss.item(), "boundary_loss": boundary_loss.item()}
-
-    def predict(self, batch):
-        # return logits [B, 1, H, W]
-        return logits
-
-    def train_mode(self): ...
-    def eval_mode(self): ...
-    def state_dict(self): ...
-    def load_state_dict(self, state, strict=True): ...
-```
-
-Select it without changing the engine:
-
-```yaml
-algorithm:
-  name: boundary_aware
-  model:
-    name: tiny_unet
-  boundary_weight: 0.2
-```
-
-## External plugins
-
-Components do not have to live in this repository. Put an importable module in
-another package and list it in YAML:
-
-```yaml
-plugins:
-  - my_research.datasets.polypgen
-  - my_research.algorithms.scale_consistency
-```
-
-Importing these modules executes their registration decorators. This is useful
-when several repositories share the same benchmark engine.
-
-## Extension contracts
-
-| Component | Required behavior |
-| --- | --- |
-| Dataset | Return `image`, `mask`, `id`, and optional `metadata` |
-| Model | Accept `[B,C,H,W]`; return binary logits `[B,1,H,W]` |
-| Loss | Accept `(logits, masks)` and return a scalar tensor |
-| Algorithm | Implement `BaseAlgorithm` |
-
-The evaluator intentionally receives logits and ground truth independently of
-the algorithm. This keeps evaluation consistent across new methods.
-
-## Tests
-
-```bash
-python -m pytest
-```
-
-The test suite checks the registry, configuration system, and one-epoch
-end-to-end training. GitHub Actions runs the same tests and synthetic training
-on every push and pull request.
 
 ## License
 
-MIT. The component-based design is inspired by benchmark libraries such as
-[TTAB](https://github.com/LINs-lab/ttab); this implementation is independent.
+MIT
