@@ -147,3 +147,9 @@ size/tiny/recall                 <=1%极小息肉召回率
 - 不要在网络缩放后的352×352 mask上划分尺寸，必须用原图GT。
 - 不要只看成功检出对象的Dice，它会掩盖漏检。
 - 不要提交`outputs/`、数据集、权重和PyCharm的`.idea/`。
+
+训练和评价默认显示进度条。服务器后台运行或写日志时，可分别关闭：
+
+```powershell
+--set trainer.progress_bar=false --set metrics.progress_bar=false
+```

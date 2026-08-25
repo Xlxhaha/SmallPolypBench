@@ -8,6 +8,7 @@ import numpy as np
 import torch
 from PIL import Image
 from torch.nn import functional as F
+from tqdm.auto import tqdm
 
 from smallpolyp.metrics.segmentation import SegmentationMetrics
 
@@ -18,13 +19,28 @@ def _original_target(mask_path: str) -> torch.Tensor:
     return torch.from_numpy(mask.copy()).float().unsqueeze(0).unsqueeze(0)
 
 
-def evaluate(algorithm, dataloader, metric_config: dict[str, Any] | None = None):
+def evaluate(
+    algorithm,
+    dataloader,
+    metric_config: dict[str, Any] | None = None,
+    progress_description: str = "Evaluate",
+):
     config = dict(metric_config or {})
     original_resolution = bool(config.pop("original_resolution", False))
+    show_progress = bool(config.pop("progress_bar", True))
     tracker = SegmentationMetrics(**config)
     algorithm.eval_mode()
     with torch.inference_mode():
-        for batch in dataloader:
+        progress = tqdm(
+            dataloader,
+            total=len(dataloader),
+            desc=progress_description,
+            unit="batch",
+            dynamic_ncols=True,
+            ascii=True,
+            disable=not show_progress,
+        )
+        for batch in progress:
             logits = algorithm.predict(batch)
             if not original_resolution:
                 tracker.update(
@@ -54,4 +70,5 @@ def evaluate(algorithm, dataloader, metric_config: dict[str, Any] | None = None)
                     metadata=[metadata],
                     sample_ids=[sample_id],
                 )
+        progress.close()
     return tracker.compute()

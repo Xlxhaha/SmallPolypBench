@@ -44,3 +44,9 @@ class BaseAlgorithm(ABC):
     @abstractmethod
     def load_state_dict(self, state: dict[str, Any], strict: bool = True) -> None:
         raise NotImplementedError
+
+    def on_epoch_start(self, epoch: int) -> None:
+        """Optional hook called before an epoch starts."""
+
+    def on_epoch_end(self, epoch: int) -> None:
+        """Optional hook called after validation for an epoch."""

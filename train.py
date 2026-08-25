@@ -17,6 +17,10 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, help="Path to a YAML config.")
     parser.add_argument(
+        "--resume",
+        help="Resume model, optimizer, AMP scaler and trainer state from last.pt.",
+    )
+    parser.add_argument(
         "--set",
         action="append",
         default=[],
@@ -36,10 +40,21 @@ def main() -> None:
 
     device = resolve_device(str(config.get("device", "auto")))
     train_loader = build_dataloader(config["data"], "train")
-    validation_loader = build_dataloader(config["data"], "val")
+    validation_interval = int(config["trainer"].get("validation_interval", 1))
+    validation_loader = (
+        build_dataloader(config["data"], "val") if validation_interval > 0 else None
+    )
     algorithm = build_algorithm(config["algorithm"], device=device)
     trainer = Trainer(algorithm, config["trainer"], full_config=config)
-    metrics = trainer.fit(train_loader, validation_loader)
+    start_epoch = 1
+    if args.resume:
+        from smallpolyp.engine.trainer import load_checkpoint
+
+        checkpoint = load_checkpoint(args.resume, map_location=device)
+        algorithm.load_state_dict(checkpoint["algorithm"])
+        trainer.restore_state(checkpoint)
+        start_epoch = int(checkpoint["epoch"]) + 1
+    metrics = trainer.fit(train_loader, validation_loader, start_epoch=start_epoch)
     print(json.dumps(metrics, indent=2, sort_keys=True))
 
 

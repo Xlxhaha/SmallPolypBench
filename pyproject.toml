@@ -14,9 +14,14 @@ dependencies = [
   "Pillow>=10.0",
   "PyYAML>=6.0",
   "torch>=2.1",
+  "tqdm>=4.66",
 ]
 
 [project.optional-dependencies]
+baselines = [
+  "timm==1.0.28",
+  "torchvision>=0.16",
+]
 dev = [
   "pytest>=8.0",
   "ruff>=0.6",

@@ -2,9 +2,9 @@
 
 一个面向小息肉检出与分割研究的轻量、可扩展 PyTorch 代码库。
 
-当前仓库先固定数据与评价协议，论文模型尚未确定。`tiny_unet` 只用于检查
-训练、保存权重和评价流程能否跑通，不是论文基线。仓库暂不包含 DeepLabV3+
-或自监督学习方法。
+当前仓库已接入正式 U-Net，并提供 PraNet、CaraNet、Polyp-PVT 官方代码的
+统一训练适配器。`tiny_unet` 只用于检查训练、保存权重和评价流程能否跑通，
+不是论文基线。仓库暂不包含 DeepLabV3+ 或自监督学习方法。
 
 ## 已固定的研究协议
 
@@ -48,6 +48,10 @@ evaluate.py -> Algorithm.predict -> 统一原图尺寸评价器
 5. 如何看 Small/Non-small 指标。
 
 新增模型或方法见 [docs/ADD_MODEL_OR_METHOD_CN.md](docs/ADD_MODEL_OR_METHOD_CN.md)。
+论文基线的选择、第三方代码准备和运行见
+[docs/BASELINE_MODELS_CN.md](docs/BASELINE_MODELS_CN.md)。
+从开发训练、断点续训到1450张最终重训见
+[docs/EXPERIMENT_WORKFLOW_CN.md](docs/EXPERIMENT_WORKFLOW_CN.md)。
 GitHub 协作见 [docs/GITHUB_WORKFLOW_CN.md](docs/GITHUB_WORKFLOW_CN.md)。
 
 ## 最小冒烟测试

@@ -1,0 +1,69 @@
+seed: 42
+device: auto
+log_level: INFO
+plugins: []
+
+data:
+  name: manifest
+  common:
+    image_size: [352, 352]
+    normalize: true
+  train:
+    manifest_path: data/manifests/pranet_style_v1/train_dev.csv
+    horizontal_flip_probability: 0.5
+  val:
+    manifest_path: data/manifests/pranet_style_v1/val_dev.csv
+  test:
+    manifest_path: data/manifests/pranet_style_v1/test_official.csv
+  loader:
+    batch_size: 16
+    num_workers: 4
+    pin_memory: true
+
+algorithm:
+  name: deep_supervised
+  model:
+    name: external_python
+    source_root: ${PRANET_ROOT}
+    module: lib.PraNet_Res2Net
+    class_name: PraNet
+    kwargs:
+      channel: 32
+      pretrained_backbone: false
+    initialization:
+      path: ${RES2NET50_WEIGHTS}
+      target: resnet
+      strict: true
+  output:
+    inference: last
+    loss_indices: all
+  loss:
+    name: structure
+  optimizer:
+    name: adam
+    lr: 0.0001
+  training:
+    amp: true
+    scale_rates: [0.75, 1.0, 1.25]
+    scale_stride: 32
+    gradient_clip: 0.5
+
+trainer:
+  epochs: 20
+  output_dir: outputs/pranet_seed42
+  best_metric: size/small/dice
+  maximize_metric: true
+  validation_interval: 1
+  early_stopping_patience: 10
+  early_stopping_min_delta: 0.0001
+
+metrics:
+  original_resolution: true
+  threshold: 0.5
+  detection_iou: 0.1
+  min_gt_area: 100
+  min_prediction_area: 100
+  size_bins:
+    small: [0.0, 0.05]
+    medium: [0.05, 0.15]
+    large: [0.15, 1.01]
